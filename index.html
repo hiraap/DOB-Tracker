@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NYC DOB Record Finder v2</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
+<style>
+ *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+ body {
+   min-height: 100vh;
+   background: linear-gradient(170deg, #060614 0%, #0c0d28 50%, #080a1f 100%);
+   color: #d0d4f0;
+   font-family: 'DM Sans', system-ui, sans-serif;
+   line-height: 1.5;
+ }
+ .container { max-width: 1020px; margin: 0 auto; padding: 30px 20px; }
+ h1 {
+   font-family: 'Libre Baskerville', serif;
+   font-size: 26px; font-weight: 700;
+   background: linear-gradient(135deg, #7c8cf8, #c084fc);
+   -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+   text-align: center; margin-bottom: 4px;
+ }
+ .subtitle { color: #4b5079; font-size: 12px; text-align: center; margin-bottom: 24px; }
+ .panel { background: #0a0b1f; border: 1px solid #1a1d3a; border-radius: 14px; padding: 20px; margin-bottom: 20px; }
+ .section-title { color: #6b70a0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; border-bottom: 1px solid #1a1d3a; padding-bottom: 6px; }
+ .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+ .grid3 { display: grid; grid-template-columns: 120px 1fr 150px; gap: 10px; }
+ .grid4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; }
+ label { display: block; color: #4b5079; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 2px; }
+ input, select {
+   width: 100%; padding: 8px 10px; background: #07071a; border: 1px solid #1a1d3a;
+   border-radius: 6px; color: #d0d4f0; font-size: 13px;
+   font-family: 'JetBrains Mono', monospace; outline: none;
+ }
+ input:focus, select:focus { border-color: #5b5fc7; }
+ .hint { color: #333558; font-size: 10px; margin-top: 2px; }
+ .opt { color: #333558; }
+ .datasets { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+ .chip {
+   padding: 3px 9px; border-radius: 6px; border: 1px solid #1a1d3a;
+   background: transparent; font-size: 10px; font-weight: 600;
+   cursor: pointer; color: #3d4070; transition: all 0.15s;
+ }
+ .chip.on { border-color: #5b5fc7; background: rgba(91,95,199,0.06); color: #8b8ff0; }
+ .btn-search {
+   width: 100%; padding: 12px; border-radius: 10px; border: none;
+   background: linear-gradient(135deg, #4f46e5, #7c3aed);
+   color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+ }
+ .btn-search:disabled { background: #1a1d3a; cursor: wait; }
+ .progress-bar { margin-top: 8px; height: 3px; border-radius: 2px; background: #1e293b; overflow: hidden; display: none; }
+ .progress-fill { height: 100%; background: linear-gradient(90deg, #6366f1, #a78bfa); border-radius: 2px; transition: width 0.3s; width: 0; }
+ .progress-text { color: #6b70a0; font-size: 11px; margin-top: 4px; text-align: center; display: none; }
+
+.summary-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
+.total-count { font-size: 20px; font-weight: 700; }
+.total-label { color: #4b5079; font-size: 13px; margin-left: 6px; }
+.filters { display: flex; gap: 3px; }
+.filter-btn {
+padding: 3px 9px; border-radius: 6px; border: 1px solid #1a1d3a;
+background: transparent; font-size: 10px; font-weight: 600;
+cursor: pointer; color: #3d4070; text-transform: capitalize;
+}
+.filter-btn.active { border-color: #5b5fc7; color: #8b8ff0; }
+
+.ds-summary { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; }
+.ds-badge {
+padding: 4px 8px; border-radius: 6px; font-size: 10px;
+display: flex; align-items: center; gap: 4px;
+border: 1px solid #1a1d3a; background: #0a0b1f;
+}
+.ds-badge.has-data { background: #15164a; border-color: rgba(59,63,199,0.33); }
+.ds-badge.has-error { border-color: #5c1a1a; }
+.ds-name { color: #6b70a0; font-weight: 500; }
+.ds-count { font-weight: 700; }
+.ds-count.ok { color: #8b8ff0; }
+.ds-count.err { color: #f87171; }
+.ds-count.zero { color: #3d4070; }
+
+details { margin-bottom: 12px; }
+summary { color: #f87171; font-size: 11px; cursor: pointer; }
+.error-box { margin-top: 6px; padding: 10px; background: #1a0a0a; border-radius: 8px; border: 1px solid #3b1111; }
+.error-item { font-size: 10px; color: #a0a0a0; margin-bottom: 4px; font-family: ‘JetBrains Mono’, monospace; line-height: 1.4; word-break: break-all; }
+.error-item strong { color: #f0a0a0; }
+
+.record {
+background: #0e0f24; border: 1px solid #1a1d3a; border-radius: 10px;
+padding: 12px 16px; margin-bottom: 5px; transition: border-color 0.15s;
+}
+.record:hover { border-color: #2d3058; }
+.record-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px; flex-wrap: wrap; }
+.record-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.badge {
+padding: 1px 8px; border-radius: 5px; font-size: 9.5px; font-weight: 700;
+letter-spacing: 0.5px; text-transform: uppercase;
+}
+.badge-open { background: rgba(245,158,11,0.1); color: #fbbf24; }
+.badge-closed { background: rgba(16,185,129,0.1); color: #34d399; }
+.badge-other { background: rgba(100,116,139,0.08); color: #94a3b8; }
+.ds-tag { color: #4b5079; font-size: 10px; }
+
+.record-links { display: flex; gap: 4px; flex-shrink: 0; }
+.link-btn {
+padding: 2px 8px; border-radius: 5px; font-size: 10px; font-weight: 600;
+text-decoration: none; border: 1px solid #2d3058; color: #7c8cf8;
+transition: all 0.15s; cursor: pointer; background: transparent;
+}
+.link-btn:hover { background: rgba(124,140,248,0.1); border-color: #5b5fc7; }
+.expand-btn {
+background: none; border: 1px solid #252847; color: #6b70a0;
+border-radius: 5px; padding: 2px 8px; cursor: pointer; font-size: 10px;
+}
+
+.record-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 5px 16px; }
+.field-name { color: #3d4070; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+.field-value {
+color: #b8bee0; font-size: 12px;
+font-family: ‘JetBrains Mono’, monospace; word-break: break-word; line-height: 1.3;
+}
+.field-value.money-pos { color: #f87171; font-weight: 700; }
+.field-value.money-zero { color: #34d399; }
+
+.footer-note {
+margin-top: 18px; padding: 12px; background: #0a0b1f; border: 1px solid #1a1d3a;
+border-radius: 10px; font-size: 11px; color: #3d4070; line-height: 1.6;
+}
+.footer-note a { color: #7c8cf8; }
+.footer-note strong { color: #6b70a0; }
+.empty { text-align: center; color: #3d4070; padding: 36px; font-size: 13px; }
+.export-btn {
+padding: 6px 14px; border-radius: 7px; border: 1px solid #5b5fc7;
+background: rgba(91,95,199,0.1); color: #8b8ff0; font-size: 11px;
+font-weight: 600; cursor: pointer; margin-left: 8px;
+}
+.tip-box {
+background: #0f1030; border: 1px solid #252847; border-radius: 8px;
+padding: 10px 14px; margin-bottom: 16px; font-size: 11.5px; color: #6b70a0; line-height: 1.5;
+}
+.tip-box strong { color: #8b8ff0; }
+
+@media (max-width: 700px) {
+.grid3 { grid-template-columns: 1fr; }
+.grid4 { grid-template-columns: 1fr 1fr; }
+.record-fields { grid-template-columns: 1fr 1fr; }
+}
+</style>
+
+</head>
+<body>
+<div class="container">
+ <h1>🏛️ NYC DOB Record Finder</h1>
+ <p class="subtitle">Searches 9 DOB databases (incl. Electrical Permits) via NYC Open Data — with direct links to official DOB records</p>
+
+ <div class="panel">
+   <div class="section-title">📍 Property Address</div>
+   <div class="grid3" style="margin-bottom:10px">
+     <div>
+       <label>House #</label>
+       <input id="houseNum" placeholder="120">
+     </div>
+     <div>
+       <label>Street Name <span class="opt">(exact — no Ave/St/Blvd)</span></label>
+       <input id="streetName" placeholder="RIVERSIDE BOULEVARD">
+       <div class="hint">Use the exact DOB street name. Try both "RIVERSIDE BOULEVARD" and "RIVERSIDE BLVD"</div>
+     </div>
+     <div>
+       <label>Borough</label>
+       <select id="borough">
+         <option value="MANHATTAN">Manhattan</option>
+         <option value="BROOKLYN">Brooklyn</option>
+         <option value="QUEENS">Queens</option>
+         <option value="BRONX">Bronx</option>
+         <option value="STATEN ISLAND">Staten Island</option>
+       </select>
+     </div>
+   </div>
+
+```
+<div class="section-title">🏢 Property Identifiers <span class="opt">(Recommended — pins to exact property)</span></div>
+<div class="grid4" style="margin-bottom:10px">
+ <div>
+   <label>Block</label>
+   <input id="blockNum" placeholder="e.g. 1171">
+ </div>
+ <div>
+   <label>Lot</label>
+   <input id="lotNum" placeholder="e.g. 7504">
+ </div>
+ <div>
+   <label>BIN #</label>
+   <input id="binNum" placeholder="e.g. 1011717">
+ </div>
+ <div>
+   <label>Job # <span class="opt">(specific)</span></label>
+   <input id="jobNum" placeholder="e.g. 123456789">
+ </div>
+</div>
+
+<div class="section-title">👤 Owner / Name Filter <span class="opt">(Optional)</span></div>
+<div style="margin-bottom:12px">
+ <label>Name</label>
+ <input id="ownerName" placeholder="Last name or partial name — filters results after fetch">
+ <div class="hint">Name is used as a client-side filter on top of address/block/lot results (not all datasets have searchable name fields)</div>
+</div>
+
+<div class="section-title">📂 Databases</div>
+<div class="datasets" id="datasetToggles"></div>
+
+<button class="btn-search" id="searchBtn" onclick="doSearch()">Search 9 Databases</button>
+<div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+<div class="progress-text" id="progressText"></div>
+```
+
+ </div>
+
+ <div id="resultsArea" style="display:none"></div>
+</div>
+
+<script>
+const DATASETS = [
+ {
+   id: "ic3t-wcy2", label: "DOB Job Applications (BIS)", icon: "📋",
+   house: "house__", street: "street_name", boro: "borough", block: "block", lot: "lot", bin: "bin__", job: "job__",
+   owner: ["owner_s_first_name","owner_s_last_name"],
+   linkFn: (r) => r.job__ ? `https://a810-bisweb.nyc.gov/bisweb/JobsQueryByNumberServlet?passession=0&pasession=0&requestid=0&passession=0&requestid=0&jobtype=&jobno=${r.job__}` : null
+ },
+ {
+   id: "w9ak-ipjd", label: "DOB NOW: Build Jobs", icon: "🏗️",
+   house: "house_no", street: "street_name", boro: "borough", block: "block", lot: "lot", bin: "bin", job: "job_filing_number",
+   owner: ["applicant_first_name","applicant_last_name"],
+   linkFn: (r) => r.job_filing_number ? `https://a810-dobnow.nyc.gov/publish/#!/jobs/${r.job_filing_number}` : null
+ },
+ {
+   id: "dm9a-ab7w", label: "DOB NOW: Electrical Permits", icon: "⚡",
+   house: "house_number", street: "street_name", boro: "borough", block: "block", lot: "lot", bin: "bin", job: "job_filing_number",
+   owner: ["owner_first_name","owner_last_name","applicant_first_name","applicant_last_name"],
+   linkFn: (r) => r.job_filing_number ? `https://a810-dobnow.nyc.gov/publish/#!/jobs/${r.job_filing_number}` : null
+ },
+ {
+   id: "xmmq-y7za", label: "DOB NOW: Electrical Permit Details", icon: "🔌",
+   house: null, street: null, boro: null, block: null, lot: null, bin: null, job: "job_filing_number",
+   owner: [],
+   needsJoinFrom: "dm9a-ab7w",
+   linkFn: (r) => r.job_filing_number ? `https://a810-dobnow.nyc.gov/publish/#!/jobs/${r.job_filing_number}` : null
+ },
+ {
+   id: "3h2n-5cm9", label: "ECB/OATH Violations", icon: "⚠️",
+   house: "house_number", street: "violation_location_street_name", boro: "violation_county", block: "block", lot: "lot", bin: "bin", job: null,
+   owner: ["respondent_name"],
+   linkFn: (r) => r.isn_dob_bis_extract ? `https://a810-bisweb.nyc.gov/bisweb/ECBQueryByISNServlet?allisn=${r.isn_dob_bis_extract}` :
+     r.ecb_violation_number ? `https://a810-bisweb.nyc.gov/bisweb/ECBQueryByNumberServlet?ecession=0&requestid=0&ecession=0&requestid=0&ecession=0&requestid=0&allbin=&alession=&ecession=0&requestid=0&allecession=0&requestid=0` : null
+ },
+ {
+   id: "dvnq-fhaa", label: "DOB Violations (BIS)", icon: "🚨",
+   house: "house_number", street: "street", boro: "boro", block: "block", lot: "lot", bin: "bin", job: null,
+   owner: [],
+   linkFn: (r) => r.isn_dob_bis_extract ? `https://a810-bisweb.nyc.gov/bisweb/ActionViolationDisplayServlet?requestid=0&allisn=${r.isn_dob_bis_extract}` :
+     (r.bin ? `https://a810-bisweb.nyc.gov/bisweb/OverviewForComplaintServlet?bin=${r.bin}&requestid=0` : null)
+ },
+ {
+   id: "erm2-nwe9", label: "DOB Complaints", icon: "📢",
+   house: "house_number", street: "house_street", boro: null, block: null, lot: null, bin: "bin", job: null,
+   owner: [],
+   linkFn: (r) => r.complaint_number ? `https://a810-bisweb.nyc.gov/bisweb/OverviewForComplaintServlet?complession=${r.complaint_number}&requestid=0` :
+     (r.bin ? `https://a810-bisweb.nyc.gov/bisweb/OverviewForComplaintServlet?bin=${r.bin}&requestid=0` : null)
+ },
+ {
+   id: "83x8-shf7", label: "DOB Permit Issuance", icon: "✅",
+   house: "house__", street: "street_name", boro: "borough", block: "block", lot: "lot", bin: "bin__", job: "job__",
+   owner: ["owner_s_first_name","owner_s_last_name"],
+   linkFn: (r) => r.job__ ? `https://a810-bisweb.nyc.gov/bisweb/JobsQueryByNumberServlet?passession=0&pasession=0&requestid=0&jobno=${r.job__}` : null
+ },
+ {
+   id: "xfhk-m2nh", label: "Certificates of Occupancy", icon: "🏠",
+   house: "house_no", street: "street", boro: "borough", block: null, lot: null, bin: null, job: "job_number",
+   owner: [],
+   linkFn: (r) => r.job_number ? `https://a810-bisweb.nyc.gov/bisweb/JobsQueryByNumberServlet?passession=0&requestid=0&jobno=${r.job_number}` : null
+ },
+];
+
+const BORO_MAP = {
+ MANHATTAN: ["MANHATTAN","1","MN","NEW YORK"],
+ BROOKLYN: ["BROOKLYN","3","BK","KINGS"],
+ QUEENS: ["QUEENS","4","QN"],
+ BRONX: ["BRONX","2","BX"],
+ "STATEN ISLAND": ["STATEN ISLAND","5","SI","RICHMOND"],
+};
+
+let selected = new Set(DATASETS.map(d => d.id));
+let allResults = {};
+let allErrors = {};
+let currentFilter = "all";
+
+// Build toggles
+const tEl = document.getElementById("datasetToggles");
+const allB = document.createElement("button");
+allB.className = "chip on"; allB.textContent = "All";
+allB.onclick = () => { selected = new Set(DATASETS.map(d=>d.id)); renderToggles(); };
+tEl.appendChild(allB);
+DATASETS.forEach(ds => {
+ const b = document.createElement("button");
+ b.className = "chip on"; b.dataset.id = ds.id;
+ b.textContent = ds.icon+" "+ds.label;
+ b.onclick = () => { selected.has(ds.id)?selected.delete(ds.id):selected.add(ds.id); renderToggles(); };
+ tEl.appendChild(b);
+});
+function renderToggles() {
+ tEl.querySelectorAll(".chip").forEach(b => {
+   if(b.dataset.id) b.className = selected.has(b.dataset.id)?"chip on":"chip";
+ });
+ document.getElementById("searchBtn").textContent = `Search ${selected.size} Databases`;
+}
+
+function buildUrl(ds, p) {
+ const conds = [];
+
+ // Block + Lot is the most precise identifier
+ const hasBlockLot = (p.block && ds.block) || (p.lot && ds.lot) || (p.bin && ds.bin) || (p.job && ds.job);
+
+ if (p.block && ds.block) {
+   const raw = p.block.trim();
+   const padded = raw.padStart(5,'0');
+   if (raw === padded) {
+     conds.push(`${ds.block}='${padded}'`);
+   } else {
+     conds.push(`(${ds.block}='${raw}' OR ${ds.block}='${padded}')`);
+   }
+ }
+ if (p.lot && ds.lot) {
+   const raw = p.lot.trim();
+   const padded = raw.padStart(4,'0');
+   if (raw === padded) {
+     conds.push(`${ds.lot}='${padded}'`);
+   } else {
+     conds.push(`(${ds.lot}='${raw}' OR ${ds.lot}='${padded}')`);
+   }
+ }
+ if (p.bin && ds.bin) conds.push(`${ds.bin}='${p.bin.trim()}'`);
+ if (p.job && ds.job) conds.push(`${ds.job}='${p.job.trim()}'`);
+
+ // Always add borough for block/lot queries (block/lot alone isn't unique across boroughs)
+ if (hasBlockLot && p.borough && ds.boro) {
+   const vals = BORO_MAP[p.borough]||[p.borough];
+   conds.push("(" + vals.map(v=>`upper(${ds.boro})='${v}'`).join(" OR ") + ")");
+ }
+
+ // If no block/lot/bin, use address
+ if (!hasBlockLot) {
+   if (p.house) conds.push(`upper(${ds.house})='${p.house.toUpperCase().trim()}'`);
+   if (p.street) {
+     const st = p.street.toUpperCase().trim();
+     conds.push(`upper(${ds.street})='${st}'`);
+   }
+   if (p.borough && ds.boro) {
+     const vals = BORO_MAP[p.borough]||[p.borough];
+     conds.push("(" + vals.map(v=>`upper(${ds.boro})='${v}'`).join(" OR ") + ")");
+   }
+ }
+
+ // Also try owner name in API if available (as additional filter)
+ if (p.ownerApi && ds.owner.length > 0) {
+   const parts = p.ownerApi.toUpperCase().trim().split(/\s+/);
+   const ors = ds.owner.flatMap(f => parts.map(pt => `upper(${f}) like '%${pt}%'`));
+   conds.push("(" + ors.join(" OR ") + ")");
+ }
+
+ if (conds.length === 0) return null;
+ return `https://data.cityofnewyork.us/resource/${ds.id}.json?$where=${encodeURIComponent(conds.join(" AND "))}&$limit=200`;
+}
+
+async function doSearch() {
+ const p = {
+   house: document.getElementById("houseNum").value,
+   street: document.getElementById("streetName").value,
+   borough: document.getElementById("borough").value,
+   block: document.getElementById("blockNum").value,
+   lot: document.getElementById("lotNum").value,
+   bin: document.getElementById("binNum").value,
+   job: document.getElementById("jobNum").value,
+   ownerApi: "", // We'll filter client-side for better accuracy
+   ownerClient: document.getElementById("ownerName").value,
+ };
+
+ const hasAddress = p.house || p.street;
+ const hasIdentifier = p.block || p.lot || p.bin || p.job;
+ if (!hasAddress && !hasIdentifier) return alert("Enter at least an address OR a Block/Lot/BIN number.");
+
+ const btn = document.getElementById("searchBtn");
+ btn.disabled = true;
+ const pBar = document.getElementById("progressBar");
+ const pFill = document.getElementById("progressFill");
+ const pText = document.getElementById("progressText");
+ pBar.style.display = "block"; pText.style.display = "block";
+
+ allResults = {}; allErrors = {};
+ const toSearch = DATASETS.filter(d => selected.has(d.id));
+
+ for (let i = 0; i < toSearch.length; i++) {
+   const ds = toSearch[i];
+   pFill.style.width = Math.round((i/toSearch.length)*100)+"%";
+   pText.textContent = `Querying ${ds.label} (${i+1}/${toSearch.length})…`;
+   btn.textContent = `⏳ ${i+1}/${toSearch.length}`;
+
+   // Special handling for detail datasets that need a join
+   if (ds.needsJoinFrom) {
+     const parentRecs = allResults[ds.needsJoinFrom];
+     if (parentRecs && parentRecs.length > 0) {
+       const jobNums = [...new Set(parentRecs.map(r => r.job_filing_number).filter(Boolean))];
+       if (jobNums.length > 0) {
+         const orClause = jobNums.map(j => `job_filing_number='${j}'`).join(" OR ");
+         const detailUrl = `https://data.cityofnewyork.us/resource/${ds.id}.json?$where=${encodeURIComponent(orClause)}&$limit=200`;
+         try {
+           const resp = await fetch(detailUrl);
+           if (resp.ok) {
+             const data = await resp.json();
+             if (Array.isArray(data) && data.length > 0) allResults[ds.id] = data;
+           } else {
+             const t = await resp.text();
+             allErrors[ds.id] = `HTTP ${resp.status}: ${t.slice(0,200)}`;
+           }
+         } catch(e) { allErrors[ds.id] = e.message; }
+       } else {
+         allErrors[ds.id] = "No job filing numbers found from parent dataset";
+       }
+     } else {
+       allErrors[ds.id] = "Requires Electrical Permits (Applications) data first — enable that database";
+     }
+     continue;
+   }
+
+   // First try with block/lot if available, otherwise address
+   let url = buildUrl(ds, p);
+
+   // If block/lot not available for this dataset but we have them, try address fallback
+   if (!url && (p.block || p.lot) && (!ds.block || !ds.lot)) {
+     url = buildUrl(ds, { ...p, block: "", lot: "" });
+   }
+
+   if (!url) { allErrors[ds.id] = "No applicable fields"; continue; }
+
+   try {
+     const resp = await fetch(url);
+     if (!resp.ok) {
+       const t = await resp.text();
+       // If query fails with 400, might be field name issue — try with LIKE for street
+       if (resp.status === 400 && p.street && ds.street) {
+         const retryUrl = url.replace(
+           encodeURIComponent(`upper(${ds.street})='${p.street.toUpperCase().trim()}'`),
+           encodeURIComponent(`upper(${ds.street}) like '%${p.street.toUpperCase().trim()}%'`)
+         );
+         try {
+           const r2 = await fetch(retryUrl);
+           if (r2.ok) {
+             const d2 = await r2.json();
+             if (Array.isArray(d2) && d2.length > 0) { allResults[ds.id] = d2; continue; }
+           }
+         } catch(e2) {}
+       }
+       allErrors[ds.id] = `HTTP ${resp.status}: ${t.slice(0,200)}`; continue;
+     }
+     const data = await resp.json();
+     if (data.error) { allErrors[ds.id] = data.message||data.error; }
+     else if (Array.isArray(data)) {
+       // If exact match returned 0, retry with LIKE
+       if (data.length === 0 && p.street && !(p.block && ds.block)) {
+         const retryUrl = url.replace(
+           encodeURIComponent(`upper(${ds.street})='${p.street.toUpperCase().trim()}'`),
+           encodeURIComponent(`upper(${ds.street}) like '%${p.street.toUpperCase().trim()}%'`)
+         );
+         try {
+           const r2 = await fetch(retryUrl);
+           if (r2.ok) {
+             const d2 = await r2.json();
+             if (Array.isArray(d2) && d2.length > 0) { allResults[ds.id] = d2; continue; }
+           }
+         } catch(e2) {}
+       }
+       if (data.length > 0) allResults[ds.id] = data;
+     }
+   } catch(e) { allErrors[ds.id] = e.message; }
+ }
+
+ pFill.style.width = "100%"; pText.textContent = "Done!";
+ btn.disabled = false; btn.textContent = `Search ${selected.size} Databases`;
+ setTimeout(()=>{ pBar.style.display="none"; pText.style.display="none"; },800);
+
+ currentFilter = "all";
+ renderResults(p.ownerClient);
+}
+
+function getStatus(rec) {
+ const sv = rec.job_status_descrp||rec.job_status||rec.filing_status||rec.permit_status||
+   rec.status||rec.disposition_code||rec.violation_status||rec.ecb_violation_status||"";
+ const hp = (rec.penalty_balance_due&&parseFloat(rec.penalty_balance_due)>0)||(rec.amount_baldue&&parseFloat(rec.amount_baldue)>0);
+ return (/open|active|pending|in.?process|partial|issued|default/i.test(sv)||hp) ? "open" :
+   /closed?|complete|final|resolved|dismissed|paid|sign.?off/i.test(sv) ? "closed" : "other";
+}
+
+function matchesName(rec, name) {
+ if (!name) return true;
+ const parts = name.toUpperCase().trim().split(/\s+/);
+ const allVals = Object.values(rec).filter(v => typeof v === "string").join(" ").toUpperCase();
+ return parts.some(p => allVals.includes(p));
+}
+
+function renderResults(nameFilter) {
+ const area = document.getElementById("resultsArea");
+ area.style.display = "block";
+
+ let allRecs = [];
+ for (const [dsId, recs] of Object.entries(allResults)) {
+   const ds = DATASETS.find(d=>d.id===dsId);
+   recs.forEach(r => allRecs.push({...r, _dsId:dsId, _dsLabel:ds?.label||dsId, _dsIcon:ds?.icon||"", _linkFn:ds?.linkFn}));
+ }
+
+ // Client-side name filter
+ if (nameFilter) {
+   const before = allRecs.length;
+   allRecs = allRecs.filter(r => matchesName(r, nameFilter));
+   // Show filter info
+   var filterNote = `<div class="tip-box"><strong>Name filter active:</strong> Showing ${allRecs.length} of ${before} records matching "${nameFilter}". Clear the name field and re-search to see all records.</div>`;
+ } else {
+   var filterNote = "";
+ }
+
+ const totalPre = Object.values(allResults).reduce((s,a)=>s+a.length, 0);
+ const totalRecords = allRecs.length;
+
+ const filtered = currentFilter === "all" ? allRecs : allRecs.filter(r => getStatus(r) === currentFilter);
+
+ let html = filterNote;
+
+ html += `<div class="summary-bar">
+   <div><span class="total-count">${totalRecords}</span><span class="total-label">records${nameFilter?' (filtered)':''}</span>
+   ${totalRecords>0?`<button class="export-btn" onclick="exportCSV()">⬇ Export CSV</button>`:''}
+   </div>
+   <div class="filters">
+     ${["all","open","closed"].map(f=>`<button class="filter-btn ${currentFilter===f?'active':''}" onclick="currentFilter='${f}';renderResults('${(nameFilter||'').replace(/'/g,"\\'")}')">
+       ${f==='all'?'All ('+totalRecords+')':f}</button>`).join("")}
+   </div></div>`;
+
+ // Dataset badges
+ html += '<div class="ds-summary">';
+ DATASETS.filter(d=>selected.has(d.id)).forEach(d => {
+   const cnt = allResults[d.id]?.length||0;
+   const err = allErrors[d.id];
+   html += `<div class="ds-badge ${err?'has-error':cnt>0?'has-data':''}" title="${(err||'').replace(/"/g,'&quot;')}">
+     <span>${d.icon}</span><span class="ds-name">${d.label.replace("DOB ","")}</span>
+     <span class="ds-count ${err?'err':cnt>0?'ok':'zero'}">${err?'⚠':cnt}</span></div>`;
+ });
+ html += '</div>';
+
+ // Errors
+ const ek = Object.keys(allErrors);
+ if (ek.length > 0) {
+   html += `<details><summary>⚠ ${ek.length} issue(s)</summary><div class="error-box">`;
+   ek.forEach(id => {
+     const ds = DATASETS.find(d=>d.id===id);
+     html += `<div class="error-item"><strong>${ds?.label||id}:</strong> ${allErrors[id].slice(0,300)}</div>`;
+   });
+   html += '</div></details>';
+ }
+
+ if (filtered.length === 0) {
+   html += `<div class="empty">${totalRecords>0?"No records match the filter.":"No records found. Try Block 1171 + Lot 7504 for your property, or broaden the street name."}</div>`;
+ } else {
+   filtered.forEach((rec, idx) => {
+     const status = getStatus(rec);
+     const entries = Object.entries(rec).filter(([k,v])=>v!=null&&v!==""&&!k.startsWith(":")&&!k.startsWith("_")&&typeof v!=="object");
+     const priority = [/^job/,/^bin/,/block/,/^lot/,/permit/,/status/,/type/,/date/,/violation/,/penalty/,/amount/,/balance/,/owner/,/applicant/,/respondent/,/complaint/,/disposition/,/description/,/category/,/section/,/infraction/];
+     const top = entries.filter(([k])=>priority.some(p=>p.test(k))).slice(0,10);
+
+     const badgeCls = status==="open"?"badge-open":status==="closed"?"badge-closed":"badge-other";
+     const badgeText = status==="open"?"OPEN":status==="closed"?"CLOSED":"";
+
+     // Build link to DOB
+     let linkHtml = "";
+     if (rec._linkFn) {
+       const url = rec._linkFn(rec);
+       if (url) linkHtml += `<a href="${url}" target="_blank" class="link-btn" title="View on DOB BIS/NOW">🔗 View on DOB</a>`;
+     }
+     // BIN link fallback
+     const binVal = rec.bin__||rec.bin||rec.bin_number;
+     if (binVal) {
+       linkHtml += `<a href="https://a810-bisweb.nyc.gov/bisweb/PropertyProfileOverviewServlet?boro=1&block=${rec.block||''}&lot=${rec.lot||''}&requestid=0" target="_blank" class="link-btn" title="Property profile">🏢 Property</a>`;
+     }
+
+     html += `<div class="record" id="rec-${idx}">
+       <div class="record-header">
+         <div class="record-tags">
+           ${badgeText?`<span class="badge ${badgeCls}">${badgeText}</span>`:''}
+           <span class="ds-tag">${rec._dsIcon} ${rec._dsLabel}</span>
+         </div>
+         <div class="record-links">
+           ${linkHtml}
+           <button class="expand-btn" onclick="toggleExpand(${idx},${entries.length})">▸ ${entries.length} fields</button>
+         </div>
+       </div>
+       <div class="record-fields" id="fields-${idx}">${renderFields(top)}</div>
+       <div class="record-fields" id="all-${idx}" style="display:none;margin-top:6px;padding-top:6px;border-top:1px solid #1a1d3a">${renderFields(entries)}</div>
+     </div>`;
+   });
+ }
+
+ if (totalRecords > 0) {
+   html += `<div class="footer-note">
+     <strong>ℹ️</strong> Up to 200 records/database. Status inferred from fields.
+     Official sources: <a href="https://a810-bisweb.nyc.gov/bisweb/bispi00.jsp" target="_blank">DOB BIS</a> |
+     <a href="https://a810-dobnow.nyc.gov/publish/" target="_blank">DOB NOW</a> |
+     <a href="https://a810-bisweb.nyc.gov/bisweb/PropertyProfileOverviewServlet?boro=1&block=01171&lot=07504&requestid=0" target="_blank"><strong>Your property profile (Block 1171 / Lot 7504)</strong></a>
+   </div>`;
+ }
+
+ area.innerHTML = html;
+}
+
+function renderFields(entries) {
+ return entries.map(([k,v]) => {
+   const isM = /penalty|amount|balance|paid|due|fee|cost/i.test(k);
+   const n = parseFloat(v);
+   const cls = isM&&!isNaN(n) ? (n>0?"money-pos":"money-zero") : "";
+   const disp = isM&&!isNaN(n) ? "$"+n.toLocaleString("en-US",{minimumFractionDigits:2}) :
+     String(v).length>50 ? String(v).slice(0,50)+"…" : v;
+   return `<div><div class="field-name">${k.replace(/_/g," ")}</div><div class="field-value ${cls}">${disp}</div></div>`;
+ }).join("");
+}
+
+function toggleExpand(idx, total) {
+ const t = document.getElementById("fields-"+idx);
+ const a = document.getElementById("all-"+idx);
+ const b = document.querySelector(`#rec-${idx} .expand-btn`);
+ if (a.style.display==="none") { t.style.display="none"; a.style.display="grid"; b.textContent="▾ Less"; }
+ else { t.style.display="grid"; a.style.display="none"; b.textContent="▸ "+total+" fields"; }
+}
+
+function exportCSV() {
+ const rows = []; const keys = new Set();
+ for (const [dsId,recs] of Object.entries(allResults)) {
+   const ds = DATASETS.find(d=>d.id===dsId);
+   recs.forEach(r => {
+     const row = {_database:ds?.label||dsId, _status:getStatus(r)};
+     Object.entries(r).forEach(([k,v])=>{ if(!k.startsWith(":")&&typeof v!=="object"){row[k]=v;keys.add(k);} });
+     rows.push(row);
+   });
+ }
+ const hdr = ["_database","_status",...Array.from(keys)];
+ const csv = [hdr.join(","), ...rows.map(r=>hdr.map(h=>'"'+String(r[h]||'').replace(/"/g,'""')+'"').join(","))].join("\n");
+ const a = document.createElement("a");
+ a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+ a.download = "DOB_Records_"+new Date().toISOString().slice(0,10)+".csv";
+ a.click();
+}
+
+document.querySelectorAll("input").forEach(el => el.addEventListener("keydown", e=>{ if(e.key==="Enter") doSearch(); }));
+</script>
+
+</body>
+</html>
